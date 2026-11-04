@@ -74,8 +74,58 @@ const featuredComparison = {
   after: "/69EB0A22-B0E0-4070-86E8-C5DDB406E53A.HEIC",
 };
 
+// Replace this with your Formspree review form endpoint before publishing.
+// Reviews arrive privately in Formspree; only add approved reviews to the public list.
+const REVIEW_FORM_ENDPOINT = "https://formspree.io/f/xbggwoko";
+
+// Add genuine customer reviews here only after receiving permission to publish them.
+const approvedReviews: { name: string; service: string; rating: number; review: string }[] = [];
+
 export default function Home() {
   const [isEstimateOpen, setIsEstimateOpen] = useState(false);
+  const [reviewForm, setReviewForm] = useState({ name: "", service: "", rating: 0, review: "" });
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewStatus, setReviewStatus] = useState<"idle" | "success" | "error">("idle");
+  const [reviewError, setReviewError] = useState("");
+
+  const submitReview = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!REVIEW_FORM_ENDPOINT) {
+      setReviewError("Review submissions are being set up. Please check back soon.");
+      setReviewStatus("error");
+      return;
+    }
+    if (!reviewForm.name.trim() || !reviewForm.service || !reviewForm.rating || !reviewForm.review.trim()) {
+      setReviewError("Please complete all fields and select a star rating.");
+      setReviewStatus("error");
+      return;
+    }
+    setReviewSubmitting(true);
+    setReviewStatus("idle");
+    setReviewError("");
+    try {
+      const response = await fetch(REVIEW_FORM_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          name: reviewForm.name.trim(),
+          service: reviewForm.service,
+          rating: `${reviewForm.rating} / 5`,
+          review: reviewForm.review.trim(),
+          _subject: "New Chamillion Remodeling customer review",
+        }),
+      });
+      if (!response.ok) throw new Error("Your review could not be submitted. Please try again.");
+      setReviewStatus("success");
+      setReviewForm({ name: "", service: "", rating: 0, review: "" });
+    } catch (error) {
+      setReviewStatus("error");
+      setReviewError(error instanceof Error ? error.message : "Something went wrong.");
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
+
 
   const [form, setForm] = useState({
   name: "",
@@ -494,6 +544,78 @@ const submitEstimate = async (e: React.FormEvent<HTMLFormElement>) => {
                 </div>
               ))}
 
+            </div>
+          </div>
+        </section>
+
+        {/* CUSTOMER REVIEWS */}
+        <section id="reviews" className="bg-[#050806] px-4 py-24 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-7xl">
+            <div className="mx-auto mb-12 max-w-3xl text-center">
+              <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#e2bd68]">Customer Testimonials</p>
+              <h2 className="luxury-heading mt-5 text-4xl sm:text-6xl">
+                What <span className="gold-text">Our Clients Say.</span>
+              </h2>
+              <p className="mx-auto mt-6 max-w-2xl leading-7 text-white/60">
+                Your experience matters to us. Share your feedback and help us continue raising the standard.
+              </p>
+            </div>
+
+            {approvedReviews.length > 0 && (
+              <div className="mb-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                {approvedReviews.map((item, index) => (
+                  <article key={`${item.name}-${index}`} className="luxury-card p-7">
+                    <div className="text-xl tracking-widest text-[#e2bd68]" aria-label={`${item.rating} out of 5 stars`}>
+                      {"★".repeat(item.rating)}{"☆".repeat(5 - item.rating)}
+                    </div>
+                    <p className="mt-5 whitespace-pre-wrap break-words leading-7 text-white/75">“{item.review}”</p>
+                    <p className="mt-6 font-semibold text-white">{item.name}</p>
+                    <p className="mt-1 text-xs uppercase tracking-wider text-[#e2bd68]">{item.service}</p>
+                  </article>
+                ))}
+              </div>
+            )}
+
+            <div className="mx-auto max-w-2xl border border-[#c99a3d]/50 bg-[#071d15] p-6 sm:p-10">
+              <h3 className="luxury-heading text-2xl sm:text-3xl">Leave a Review</h3>
+              <p className="mt-3 text-sm leading-6 text-white/60">Worked with us recently? We'd love to hear how it went. Reviews are checked before appearing on our website.</p>
+              {reviewStatus === "success" ? (
+                <div role="status" className="mt-8 border border-[#c99a3d]/50 p-6 text-center">
+                  <p className="text-xl font-semibold text-[#e2bd68]">Thank you for your feedback!</p>
+                  <p className="mt-3 text-sm text-white/70">Your review has been received and is awaiting approval.</p>
+                  <button type="button" className="gold-outline-button mt-6 px-6 py-3 text-sm" onClick={() => setReviewStatus("idle")}>Write Another Review</button>
+                </div>
+              ) : (
+                <form onSubmit={submitReview} className="mt-8 space-y-5">
+                  <div>
+                    <label htmlFor="review-name" className="mb-2 block text-sm font-semibold">Your Name</label>
+                    <input id="review-name" required maxLength={80} value={reviewForm.name} onChange={(e) => setReviewForm((prev) => ({ ...prev, name: e.target.value }))} placeholder="Your name" className="w-full border border-[#c99a3d]/40 bg-[#050806] px-4 py-3 text-white outline-none focus:border-[#e2bd68]" />
+                  </div>
+                  <div>
+                    <label htmlFor="review-service" className="mb-2 block text-sm font-semibold">Service Received</label>
+                    <select id="review-service" required value={reviewForm.service} onChange={(e) => setReviewForm((prev) => ({ ...prev, service: e.target.value }))} className="w-full border border-[#c99a3d]/40 bg-[#050806] px-4 py-3 text-white outline-none focus:border-[#e2bd68]">
+                      <option value="">Select a service</option>
+                      {services.map((item) => <option key={item.title} value={item.title}>{item.title}</option>)}
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                  <fieldset>
+                    <legend className="mb-2 text-sm font-semibold">Your Rating</legend>
+                    <div className="flex gap-2" aria-label="Choose a rating from 1 to 5 stars">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button key={star} type="button" aria-label={`${star} star${star > 1 ? "s" : ""}`} aria-pressed={reviewForm.rating === star} onClick={() => setReviewForm((prev) => ({ ...prev, rating: star }))} className={`text-3xl transition hover:scale-110 ${star <= reviewForm.rating ? "text-[#e2bd68]" : "text-white/35"}`}>★</button>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <div>
+                    <label htmlFor="review-message" className="mb-2 block text-sm font-semibold">Your Experience</label>
+                    <textarea id="review-message" required maxLength={2000} rows={5} value={reviewForm.review} onChange={(e) => setReviewForm((prev) => ({ ...prev, review: e.target.value }))} placeholder="Tell us about your experience with Chamillion Remodeling..." className="w-full resize-y border border-[#c99a3d]/40 bg-[#050806] px-4 py-3 text-white outline-none focus:border-[#e2bd68]" />
+                  </div>
+                  {reviewStatus === "error" && <p role="alert" className="text-sm text-red-300">{reviewError}</p>}
+                  <button type="submit" disabled={reviewSubmitting || !REVIEW_FORM_ENDPOINT} className="gold-button w-full px-6 py-4 text-sm font-bold uppercase tracking-wider disabled:cursor-not-allowed disabled:opacity-50">{reviewSubmitting ? "Submitting..." : "Submit Your Review →"}</button>
+                  {!REVIEW_FORM_ENDPOINT && <p className="text-center text-xs text-white/50">Review submissions will be available soon.</p>}
+                </form>
+              )}
             </div>
           </div>
         </section>
